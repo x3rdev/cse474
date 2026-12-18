@@ -1,9 +1,5 @@
 // =============================================================================
 // config.h  -  every tunable of the Home Alarm in one place.
-//
-// LIVE-DEMO NOTE: every task period, priority and core is a #define below, so a
-// TA request ("50 -> 64 Hz", "swap priorities", "move to other core") is a
-// one-line edit here, then re-flash and type 't' / 's' in the Serial Monitor.
 // =============================================================================
 #pragma once
 #include <Arduino.h>
@@ -30,6 +26,9 @@
 // Status LEDs, wired GPIO -> 220R -> LED anode, LED cathode -> GND
 #define PIN_LED_ALARM    42   // fast blink = ALARM, steady = a zone is tripped, slow blink = sensor fault
 #define PIN_LED_ARMED    47   // off = disarmed, blink = exit/entry delay, on = armed
+
+// Scope probe: AlarmFSM toggles this once per run (a 25 Hz square wave at 50 Hz)
+#define PIN_DBG_FSM      15
 
 // ----------------------------------------------------------------------------
 // Hardware timers.  All three run from the same 128 kHz tick (80 MHz APB / 625).
@@ -67,10 +66,6 @@
 #define CORE_FSM         1
 #define CORE_RFID        1
 #define CORE_UI          1
-
-// Deliberate overrun hooks for the demo (busy-wait added to every run, in us).
-#define BUSY_WAIT_US_BEAM 0
-#define BUSY_WAIT_US_FSM  0
 
 // ----------------------------------------------------------------------------
 // IR tripwire
@@ -116,10 +111,10 @@
 static const char *const AUTHORIZED_UIDS[] = {
   "DEADBEEF",
   "01020304",
-  "5A6F8D02" //card
-  "E3DDA22C" // fob 
-  "04873912F218" // ryan home fob
-  "04603C4A1C18" // nicolae husky
+  "5A6F8D02", //card
+  "E3DDA22C", // fob
+//   "04873912F218" // ryan home fob
+  "04603C4A1C18", // nicolae husky
   "041F979A1875" // ryan husky
 };
 
@@ -127,6 +122,7 @@ static const char *const AUTHORIZED_UIDS[] = {
 // LCD
 // ----------------------------------------------------------------------------
 #define LCD_I2C_ADDR     0x27     // try 0x3F if the screen stays blank
+#define LCD_RESYNC_MS    10000    // re-init the LCD this often to recover from a glitched 4-bit nibble
 #define LCD_COLS         16
 #define LCD_ROWS         2
 

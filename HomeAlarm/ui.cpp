@@ -38,9 +38,8 @@ static bool i2cProbe(uint8_t addr) {
 static void lcdInit() {
   xSemaphoreTake(g_i2cMutex, portMAX_DELAY);
   uint8_t addr = 0;
-  if (i2cProbe(LCD_I2C_ADDR)) addr = LCD_I2C_ADDR;
-  else if (i2cProbe(0x27))    addr = 0x27;
-  else if (i2cProbe(0x3F))    addr = 0x3F;
+  for (uint8_t a : {LCD_I2C_ADDR, 0x27, 0x3F})
+    if (i2cProbe(a)) { addr = a; break; }
   if (addr) {
     s_lcd = new LiquidCrystal_I2C(addr, LCD_COLS, LCD_ROWS);
     s_lcd->init();
@@ -68,7 +67,6 @@ static void lcdWriteLine(int row, const char *text) {
 // nibble on the bus leaves it out of step, and from then on every character is
 // garbage. Re-initialising every LCD_RESYNC_MS puts it back in step and
 // rewrites both lines; it costs a few ms and a barely visible flicker.
-#define LCD_RESYNC_MS 10000
 static void lcdResync() {
   static uint32_t last = 0;
   uint32_t now = millis();
@@ -88,20 +86,19 @@ static void refreshLcd() {
   s = g_snapshot;
   xSemaphoreGive(g_stateMutex);
 
-  char line[32];
-  float t = g_tempC;
+  char line[32] = "";
+  char temp[8] = "";
+  if (!isnan(g_tempC)) snprintf(temp, sizeof(temp), "%4.1fC", (float)g_tempC);
 
   switch (s.state) {
     case ST_DISARMED:
-      if (isnan(t)) snprintf(line, sizeof(line), "DISARMED");
-      else          snprintf(line, sizeof(line), "DISARMED  %4.1fC", t);
+      snprintf(line, sizeof(line), "DISARMED  %s", temp);
       break;
     case ST_EXIT_DELAY:
       snprintf(line, sizeof(line), "ARMING  %2ds", s.countdown);
       break;
     case ST_ARMED:
-      if (isnan(t)) snprintf(line, sizeof(line), "ARMED");
-      else          snprintf(line, sizeof(line), "ARMED     %4.1fC", t);
+      snprintf(line, sizeof(line), "ARMED     %s", temp);
       break;
     case ST_ENTRY_DELAY:
       snprintf(line, sizeof(line), "ENTRY%2d TAP CARD", s.countdown);
@@ -109,33 +106,23 @@ static void refreshLcd() {
     case ST_ALARM:
       snprintf(line, sizeof(line), "ALARM! %s", s.alarmZone < ZONE_COUNT ? ZONE_NAMES[s.alarmZone] : "BAD PIN");
       break;
-    default:
-      snprintf(line, sizeof(line), "?");
   }
   lcdWriteLine(0, line);
   lcdWriteLine(1, s_lastLog);
 }
 
+static char s_statBuf[2048];   // shared by the two RTOS-stats commands
+
 static void cmdRunTimeStats() {
-#if (configGENERATE_RUN_TIME_STATS == 1) && (configUSE_STATS_FORMATTING_FUNCTIONS > 0)
-  static char buf[2048];
-  vTaskGetRunTimeStats(buf);
+  vTaskGetRunTimeStats(s_statBuf);
   Serial.println(F("Task            Abs time (us)   % time"));
-  Serial.print(buf);
-#else
-  Serial.println(F("vTaskGetRunTimeStats not enabled in this core; use 't'"));
-#endif
+  Serial.print(s_statBuf);
 }
 
 static void cmdTaskList() {
-#if (configUSE_TRACE_FACILITY == 1) && (configUSE_STATS_FORMATTING_FUNCTIONS > 0)
-  static char buf[2048];
-  vTaskList(buf);
+  vTaskList(s_statBuf);
   Serial.println(F("Task            State Prio Stack# Num Core   (State: X run, B blocked, R ready, S suspended)"));
-  Serial.print(buf);
-#else
-  Serial.println(F("vTaskList not enabled in this core"));
-#endif
+  Serial.print(s_statBuf);
 }
 
 static void cmdQueues() {

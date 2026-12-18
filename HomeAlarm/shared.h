@@ -130,13 +130,6 @@ struct PeriodicTimer {
   }
 };
 
-// Busy-wait used by the deliberate-overrun hooks.
-static inline void busyWaitUs(uint32_t us) {
-  if (!us) return;
-  int64_t end = esp_timer_get_time() + us;
-  while (esp_timer_get_time() < end) { }
-}
-
 // ----------------------------------------------------------------------------
 // Module entry points
 // ----------------------------------------------------------------------------
@@ -148,8 +141,6 @@ constexpr uint8_t BEAM_S_SEEN  = 0x02;   // receiver was active
 constexpr uint8_t BEAM_S_REF   = 0x04;   // reference check in the silent part of the frame
 bool beamPopSample(uint8_t &sample);
 uint32_t beamRingOverflows();
-
-void thermalInit();             // thermal.cpp
 
 void beamTask(void *);          // beam.cpp
 void zoneTask(void *);          // zones.cpp

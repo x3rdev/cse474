@@ -79,7 +79,6 @@ static void enterState(AlarmState next, uint8_t zone = ZONE_COUNT) {
   notify(NOTE_STATE, zone);
 }
 
-// ---------------------------------------------------------------------------
 static void handleZone(const ZoneEvent &e) {
   if (e.zone >= ZONE_COUNT) return;
   uint8_t bit = 1 << e.zone;
@@ -94,18 +93,17 @@ static void handleZone(const ZoneEvent &e) {
     return;
   }
 
-  // TRIP
   s_zoneMask |= bit;
   if (e.zone == ZONE_HEAT) logEvent("HEAT %.1fC", e.value / 10.0f);
   else                     logEvent("%s TRIP", ZONE_NAMES[e.zone]);
 
   if (e.zone == ZONE_HEAT) {                      // 24-hour zone
-    if (s_state != ST_ALARM) enterState(ST_ALARM, ZONE_HEAT);
+    enterState(ST_ALARM, ZONE_HEAT);
     return;
   }
   if (s_state == ST_ARMED) {
     if (e.zone == ZONE_DOOR) enterState(ST_ENTRY_DELAY, ZONE_DOOR);
-    else                     enterState(ST_ALARM, e.zone);     // beam, PIR: instant
+    else                     enterState(ST_ALARM, e.zone);
   }
 }
 
@@ -137,10 +135,8 @@ static void handleAuth(const AuthMsg &a) {
       if (s_state == ST_DISARMED) {
         if (beamBlocksArming()) { logEvent("BEAM BLOCKED-NO ARM"); chirp(300, 300); break; }
         enterState(ST_EXIT_DELAY);
-      } else if (s_state == ST_EXIT_DELAY) {
-        logEvent("ARM CANCELLED");
-        enterState(ST_DISARMED);
-      } else {                               // armed / entry / alarm: the card disarms
+      } else {                               // exit delay / armed / entry / alarm: the card disarms
+        if (s_state == ST_EXIT_DELAY) logEvent("ARM CANCELLED");
         enterState(ST_DISARMED);
       }
       break;
@@ -161,15 +157,13 @@ static void handleAuth(const AuthMsg &a) {
   }
 }
 
-// ---------------------------------------------------------------------------
 static void setTone(uint32_t hz) {
   if (hz == s_toneHz) return;      // only touch LEDC when the pitch changes
   s_toneHz = hz;
-  ledcWriteTone(PIN_BUZZER, hz);   // 0 = silent
+  ledcWriteTone(PIN_BUZZER, hz);
 }
 
 static void driveOutputs(uint32_t now) {
-  // --- siren / beeps ---
   uint32_t hz = 0;
   if (s_state == ST_ALARM && now - s_alarmStartMs < SIREN_MAX_S * 1000UL) {
     // rising/falling sweep 700 -> 1600 -> 700 Hz once per second (50 steps/s)
@@ -185,7 +179,6 @@ static void driveOutputs(uint32_t now) {
   if (now < s_chirpUntilMs) hz = s_chirpHz; // card feedback wins
   setTone(hz);
 
-  // --- ALARM LED: 4 Hz blink = ALARM, steady = some zone tripped, 1 Hz blink = sensor fault ---
   bool blink1 = (now % 1000) < 500, blink2 = (now % 500) < 250, blink4 = (now % 250) < 125;
   bool alarmLed = false;
   if (s_state == ST_ALARM)  alarmLed = blink4;
@@ -193,7 +186,6 @@ static void driveOutputs(uint32_t now) {
   else if (s_faultMask)     alarmLed = blink1;
   digitalWrite(PIN_LED_ALARM, alarmLed);
 
-  // --- armed LED ---
   bool armedLed = false;
   switch (s_state) {
     case ST_DISARMED:    armedLed = false; break;
@@ -203,13 +195,13 @@ static void driveOutputs(uint32_t now) {
     case ST_ALARM:       armedLed = true; break;
   }
   digitalWrite(PIN_LED_ARMED, armedLed);
-  // (the exit / entry countdown is shown on the LCD by UiTask, from g_snapshot)
 }
 
-// ---------------------------------------------------------------------------
 void alarmFsmTask(void *) {
   pinMode(PIN_LED_ALARM, OUTPUT);
   pinMode(PIN_LED_ARMED, OUTPUT);
+  pinMode(PIN_DBG_FSM, OUTPUT);
+  bool dbgLevel = false;
   // (buzzer LEDC channel is attached in setup(), before any task starts)
 
   timingInit(g_timingFsm, "AlarmFSM", FSM_HZ);
@@ -217,7 +209,9 @@ void alarmFsmTask(void *) {
   period.begin(FSM_HZ);
 
   for (;;) {
-    if (!period.wait()) timingAddOverrun(g_timingFsm);   // deadline already passed
+    if (!period.wait()) timingAddOverrun(g_timingFsm);
+    dbgLevel = !dbgLevel;                     // scope probe
+    digitalWrite(PIN_DBG_FSM, dbgLevel);
     timingBegin(g_timingFsm);
     uint32_t now = millis();
 
@@ -243,7 +237,7 @@ void alarmFsmTask(void *) {
                                ? (s_deadlineMs - now + 999) / 1000 : 0;
       xSemaphoreGive(g_stateMutex);
     }
-    
+
     timingEnd(g_timingFsm);
   }
 }

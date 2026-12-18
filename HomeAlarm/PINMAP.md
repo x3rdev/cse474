@@ -1,6 +1,6 @@
 # HomeAlarm pin map: ESP32-S3-DevKitC-1
 
-The source of truth is `config.h`. If you move a wire, change the `#define` there too. The design uses 14 GPIOs.
+The source of truth is `config.h`. If you move a wire, change the `#define` there too. The design uses 15 GPIOs (14 plus the GPIO 15 scope probe).
 
 **Power rails:** 3V3 = the board's 3.3 V pin, 5V = the board's 5V pin (USB 5 V), GND = any G pin. Tie every GND together.
 
@@ -68,7 +68,7 @@ The LCD also shows the exit and entry countdown (`ARMING 10s`, `ENTRY20 TAP CARD
 - GPIO19/20: native USB.
 - GPIO26–37: flash and PSRAM.
 - GPIO43/44: UART0. This is the serial port the firmware prints to.
-- Spare GPIOs, if you need one: 1, 15–18, 21, 38–41, 48. The onboard RGB LED sits on GPIO48 (board v1.0) or GPIO38 (v1.1), so avoid those two.
+- Spare GPIOs, if you need one: 1, 16–18, 21, 38–41, 48 (GPIO 15 is the AlarmFSM scope probe, `PIN_DBG_FSM`: toggles once per AlarmFSM run). The onboard RGB LED sits on GPIO48 (board v1.0) or GPIO38 (v1.1), so avoid those two.
 
 ## Arduino IDE settings
 

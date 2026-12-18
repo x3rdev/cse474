@@ -49,24 +49,18 @@ bool beamPopSample(uint8_t &sample) {
 }
 uint32_t beamRingOverflows() { return s_ringOverflows; }
 
-// ---------------------------------------------------------------------------
 // Debounced inputs (written only by the Timer2 ISR)
-// ---------------------------------------------------------------------------
 static volatile uint8_t s_debounced = 0;      // bit0 door open, bit1 PIR motion
 uint8_t debouncedInputs() { return s_debounced; }
 
-// ---------------------------------------------------------------------------
 // Timer0: start of a beam slot
-// ---------------------------------------------------------------------------
 static void ARDUINO_ISR_ATTR onBurstTimer() {
   uint32_t slot = (s_slot + 1) % BEAM_FRAME_SLOTS;
   if (slot == 0) ledcWrite(PIN_IR_LED, IR_DUTY);   // 38 kHz carrier on: start of the burst
   s_slot = slot;
 }
 
-// ---------------------------------------------------------------------------
 // Timer1: sample strobe, BEAM_STROBE_US after Timer0
-// ---------------------------------------------------------------------------
 static void ARDUINO_ISR_ATTR onStrobeTimer() {
   static bool early = false;
   uint32_t slot = s_slot;
@@ -92,9 +86,7 @@ static void ARDUINO_ISR_ATTR onStrobeTimer() {
   portYIELD_FROM_ISR(woke);
 }
 
-// ---------------------------------------------------------------------------
 // Timer2: integrator debounce for the door button and PIR
-// ---------------------------------------------------------------------------
 static void ARDUINO_ISR_ATTR onDebounceTimer() {
   static uint8_t count[2] = { 0, 0 };
   const uint8_t need = DEBOUNCE_MS * DEBOUNCE_HZ / 1000;   // samples that must agree
@@ -123,7 +115,6 @@ static void ARDUINO_ISR_ATTR onDebounceTimer() {
   }
 }
 
-// ---------------------------------------------------------------------------
 static hw_timer_t *makeTimer(void (*isr)(), uint32_t hz, const char *name) {
   hw_timer_t *t = timerBegin(TIMER_BASE_HZ);
   if (!t) {

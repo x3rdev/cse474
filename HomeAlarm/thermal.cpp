@@ -51,10 +51,6 @@ static bool am2320Read(float &tempC, float &hum) {
   return true;
 }
 
-void thermalInit() {
-  // Wire.begin() is done once in setup() (shared with the LCD)
-}
-
 void thermalTask(void *) {
   float hist[HEAT_SLOPE_SAMPLES];
   int   count = 0, head = 0;
